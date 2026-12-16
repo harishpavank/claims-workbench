@@ -51,6 +51,13 @@ I am keeping this journal as I work. It records the decisions I make, the AI sug
 - **Claude was wrong on exposure:** Its first plan used "reserve minus amount paid", which could deduct payments twice. Claude corrected this itself, and I agreed after checking the example in Entry 2.
 - **Claude was wrong on the Spring Boot version:** Its first build prompt used Spring Boot 3. After I shared my Java version (27), Claude found that Spring Boot 3.5 supports Java only up to 25. I am using Spring Boot 4.1.3.
 
+## Entry 6: Backend base (2026-12-16)
+
+- **What I asked:** Claude Code to build the project, entities, seed data and three read endpoints from DESIGN.md.
+- **How I checked it:** Ran the app and called the endpoints with curl. Confirmed 20 claims, 5 overdue shown first, four separate currencies and a 404 for an unknown claim.
+- **What was weak:** The first claims I looked at had no payments, so they did not prove the exposure calculation. Claude pointed this out. I checked claims with payments: CLM-100013 has estimate 8,900, paid 2,500 and exposure 6,400. CLM-100020 is settled with 800 of its estimate unpaid, and its exposure is correctly 0.
+- **Known limit:** Seed dates are set on the first run, so overdue counts drift over time.
+
 ## Entry template
 
 ### Entry N: [topic] ([date and time])

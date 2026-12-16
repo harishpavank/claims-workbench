@@ -1,0 +1,24 @@
+# Build output
+target/
+dist/
+build/
+*.class
+
+# Dependencies
+node_modules/
+
+# H2 database files
+*.mv.db
+*.trace.db
+*.lock.db
+backend/data/
+
+# Uploaded files
+uploads/
+backend/uploads/
+
+# IDE and OS
+.idea/
+*.iml
+.vscode/
+.DS_Store

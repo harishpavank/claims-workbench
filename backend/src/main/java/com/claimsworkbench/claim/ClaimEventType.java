@@ -1,0 +1,7 @@
+package com.claimsworkbench.claim;
+
+public enum ClaimEventType {
+    CLAIM_RECEIVED,
+    STATUS_CHANGED,
+    CLAIM_REOPENED
+}
