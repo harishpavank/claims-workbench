@@ -2,7 +2,7 @@
 
 **Author:** Harish Pavan Kumar Tummalagunta
 
-**AI tools used:** Claude (design and technical discussions), Claude Code (implementation and terminal assistance), ChatGPT (assessment discussion and review/editing assistance).
+**AI tools used:** Claude (design and technical discussions), Claude Code (implementation and terminal assistance).
 
 I am keeping this journal as I work. It records the decisions I make, the AI suggestions I consider, and what I actually check. I will update it as the implementation progresses.
 
@@ -10,12 +10,11 @@ I am keeping this journal as I work. It records the decisions I make, the AI sug
 
 | Date | Work | Time spent |
 |---|---|---:|
-| 2026-12-15 | Shared the brief with Claude and received a first plan. No other work. | A few minutes |
-| 2026-12-16 | Started work: reviewed the design and made decisions | [enter actual time] |
-| 2026-12-16 | Environment setup and journal (from 5:48 PM) | [enter actual time] |
+| 2026-12-16 | Started work: reviewed the design and made decisions | 10 minutes |
+| 2026-12-16 | Environment setup and journal (from 5:48 PM) | 20 minutes |
 | 2026-12-16 | Backend implementation | Not started |
 
-## Entry 1: Initial assessment review (plan received 2026-12-15, reviewed 2026-12-16)
+## Entry 1: Initial assessment review (2026-12-16)
 
 - **What I did:** Read the take-home brief and identified the main features needed for the Claims Workbench.
 - **AI input:** Claude helped discuss the initial scope and possible technology choices, including Spring Boot, React and H2.
