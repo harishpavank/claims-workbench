@@ -63,6 +63,13 @@ I am keeping this journal as I work. It records the decisions I make, the AI sug
 - **Gap found:** DESIGN.md did not say whether a closed claim's estimate could change. Claude Code flagged it. I decided to block it, because it would bypass the reopening rule.
 - **Weak point found:** While reading the code, I worked through the sorting and overdue logic with Claude, which pointed out that the overdue rule exists in both Claim and a summary query. I had a test added that compares them.
 - **How I checked it:** 96 tests pass. With curl I confirmed the 409 for an old version, the 422 for an illegal move, and reopening a settled claim with its paid amount kept.
+## Entry 8: Documents, messages and evidence (2026-12-17)
+
+- **What I asked:** Claude Code to build uploads, background messages with retries, and the evidence rule for reopening.
+- **What I decided:** Claude Code left uploads and messages out of the timeline because DESIGN.md did not mention them. I had them added, so the history shows when evidence arrived.
+- **How I checked it:** On the running app, reopening without evidence was refused, a text file named fake.pdf was refused, a repeated message was stored once, and a failing message stopped after 3 attempts.
+- **What was unclear:** Claude Code's summary said "newest first" but listed the oldest event first. I checked the API output directly. The app was right and the summary was wrong.
+
 ## Entry template
 
 ### Entry N: [topic] ([date and time])

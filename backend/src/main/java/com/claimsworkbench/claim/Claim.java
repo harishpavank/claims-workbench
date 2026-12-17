@@ -69,6 +69,9 @@ public class Claim {
     @Column(nullable = false)
     private Instant updatedAt;
 
+    /** Time of the latest rejection; kept after reopening and replaced if the claim is rejected again. */
+    private Instant rejectedAt;
+
     @Version
     @Column(nullable = false)
     private long version;
@@ -81,7 +84,8 @@ public class Claim {
 
     Claim(String claimNumber, Policy policy, Claimant claimant, String adjusterName, ClaimStatus status,
           LocalDate incidentDate, Instant reportedAt, String description,
-          BigDecimal estimatedTotalCost, BigDecimal paidAmount, Instant dueAt, Instant updatedAt) {
+          BigDecimal estimatedTotalCost, BigDecimal paidAmount, Instant dueAt, Instant updatedAt,
+          Instant rejectedAt) {
         this.claimNumber = claimNumber;
         this.policy = policy;
         this.claimant = claimant;
@@ -94,16 +98,19 @@ public class Claim {
         this.paidAmount = paidAmount;
         this.dueAt = dueAt;
         this.updatedAt = updatedAt;
+        this.rejectedAt = rejectedAt;
     }
 
     /**
      * Applies a status change under the rules in DESIGN.md section 4 and returns the timeline event to save
      * with it. The claim is left unchanged if any rule fails.
      *
+     * @param latestDocumentAt when the claim's newest document was uploaded, or null if it has none
      * @throws IllegalTransitionException if the move is not allowed from the current status
      * @throws ValidationFailedException  if a field the move needs is missing or invalid
+     * @throws EvidenceRequiredException  if a rejected claim is reopened with no document since the rejection
      */
-    public ClaimEvent changeStatus(StatusChange change, String actor, Instant now) {
+    public ClaimEvent changeStatus(StatusChange change, String actor, Instant now, Instant latestDocumentAt) {
         ClaimStatus from = status;
         ClaimStatus to = change.toStatus();
         if (to == null) {
@@ -165,7 +172,14 @@ public class Claim {
             throw new ValidationFailedException(String.join(" ", problems));
         }
 
+        if (reopening && from == ClaimStatus.REJECTED && !hasDocumentSinceRejection(latestDocumentAt)) {
+            throw new EvidenceRequiredException();
+        }
+
         status = to;
+        if (to == ClaimStatus.REJECTED) {
+            rejectedAt = now;
+        }
         updatedAt = now;
         if (settling) {
             paidAmount = newPaidAmount;
@@ -212,6 +226,11 @@ public class Claim {
         updatedAt = now;
         return new ClaimEvent(id, ClaimEventType.ESTIMATE_UPDATED, actor,
                 "Estimate changed from " + money(previous) + " to " + money(newEstimate), now);
+    }
+
+    private boolean hasDocumentSinceRejection(Instant latestDocumentAt) {
+        // With no recorded rejection time, any document counts.
+        return latestDocumentAt != null && (rejectedAt == null || latestDocumentAt.isAfter(rejectedAt));
     }
 
     static boolean reasonRequired(ClaimStatus from, ClaimStatus to) {
@@ -267,5 +286,6 @@ public class Claim {
     public BigDecimal getPaidAmount() { return paidAmount; }
     public Instant getDueAt() { return dueAt; }
     public Instant getUpdatedAt() { return updatedAt; }
+    public Instant getRejectedAt() { return rejectedAt; }
     public long getVersion() { return version; }
 }

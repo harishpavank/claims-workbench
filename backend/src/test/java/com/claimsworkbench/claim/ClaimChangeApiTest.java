@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.within;
 import static org.hamcrest.Matchers.allOf;
 import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -23,6 +24,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.claimsworkbench.document.TestFiles;
 import com.jayway.jsonpath.JsonPath;
 
 /** Each test runs in a transaction that is rolled back, so the seed data is the same for every test. */
@@ -44,6 +46,11 @@ class ClaimChangeApiTest {
     ResultActions transition(int id, String json) throws Exception {
         return mvc.perform(post("/api/v1/claims/{id}/status-transitions", id)
                 .contentType(MediaType.APPLICATION_JSON).content(json));
+    }
+
+    void uploadEvidence(int id) throws Exception {
+        mvc.perform(multipart("/api/v1/claims/{id}/documents", id).file(TestFiles.pdf("evidence.pdf")))
+                .andExpect(status().isCreated());
     }
 
     ResultActions estimate(int id, String json) throws Exception {
@@ -223,7 +230,7 @@ class ClaimChangeApiTest {
 
     @Test
     void reopenRejectedClaimOnAppeal() throws Exception {
-        // The evidence check (EVIDENCE_REQUIRED) is not built yet, so a reason is enough for now.
+        uploadEvidence(REJECTED_CLAIM);
         transition(REJECTED_CLAIM, """
                 {"toStatus": "IN_REVIEW", "reason": "Appeal with dated photos", "version": 0}""")
                 .andExpect(status().isOk())
@@ -233,6 +240,40 @@ class ClaimChangeApiTest {
         mvc.perform(get("/api/v1/claims/{id}/events", REJECTED_CLAIM))
                 .andExpect(jsonPath("$[0].type").value("CLAIM_REOPENED"))
                 .andExpect(jsonPath("$[0].detail").value("Reopened from REJECTED; reason: Appeal with dated photos"));
+    }
+
+    // ---- Evidence rule ----
+
+    @Test
+    void reopenRejectedClaimWithoutNewDocumentIs422() throws Exception {
+        transition(REJECTED_CLAIM, """
+                {"toStatus": "IN_REVIEW", "reason": "Appeal", "version": 0}""")
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.status").value(422))
+                .andExpect(jsonPath("$.code").value("EVIDENCE_REQUIRED"));
+
+        mvc.perform(get("/api/v1/claims/{id}", REJECTED_CLAIM))
+                .andExpect(jsonPath("$.status").value("REJECTED"))
+                .andExpect(jsonPath("$.version").value(0));
+    }
+
+    @Test
+    void documentUploadedBeforeTheRejectionDoesNotCount() throws Exception {
+        uploadEvidence(IN_REVIEW_CLAIM);
+        transition(IN_REVIEW_CLAIM, """
+                {"toStatus": "REJECTED", "reason": "Not covered", "version": 0}""")
+                .andExpect(status().isOk());
+
+        transition(IN_REVIEW_CLAIM, """
+                {"toStatus": "IN_REVIEW", "reason": "Appeal", "version": 1}""")
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("EVIDENCE_REQUIRED"));
+
+        uploadEvidence(IN_REVIEW_CLAIM);
+        transition(IN_REVIEW_CLAIM, """
+                {"toStatus": "IN_REVIEW", "reason": "Appeal", "version": 1}""")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("IN_REVIEW"));
     }
 
     // ---- Estimate and timeline ----
@@ -274,6 +315,7 @@ class ClaimChangeApiTest {
 
     @Test
     void estimateAfterReopeningIsAllowed() throws Exception {
+        uploadEvidence(REJECTED_CLAIM);
         transition(REJECTED_CLAIM, """
                 {"toStatus": "IN_REVIEW", "reason": "Appeal with dated photos", "version": 0}""")
                 .andExpect(status().isOk());

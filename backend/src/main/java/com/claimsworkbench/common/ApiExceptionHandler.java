@@ -16,7 +16,11 @@ import org.springframework.web.method.annotation.HandlerMethodValidationExceptio
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 import com.claimsworkbench.claim.ClaimClosedException;
+import com.claimsworkbench.claim.EvidenceRequiredException;
 import com.claimsworkbench.claim.IllegalTransitionException;
+import com.claimsworkbench.document.FileTooLargeException;
+import com.claimsworkbench.document.UnsupportedFileTypeException;
+import com.claimsworkbench.message.MessageNotRetryableException;
 
 /**
  * Returns every error as a ProblemDetail with an added {@code code}, as set out in DESIGN.md section 5.
@@ -29,6 +33,9 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     public static final String STALE_VERSION = "STALE_VERSION";
     public static final String ILLEGAL_TRANSITION = "ILLEGAL_TRANSITION";
     public static final String CLAIM_CLOSED = "CLAIM_CLOSED";
+    public static final String EVIDENCE_REQUIRED = "EVIDENCE_REQUIRED";
+    public static final String FILE_TOO_LARGE = "FILE_TOO_LARGE";
+    public static final String UNSUPPORTED_FILE_TYPE = "UNSUPPORTED_FILE_TYPE";
 
     @ExceptionHandler(NotFoundException.class)
     ProblemDetail handleNotFound(NotFoundException ex) {
@@ -56,6 +63,28 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(ClaimClosedException.class)
     ProblemDetail handleClaimClosed(ClaimClosedException ex) {
         return problem(HttpStatus.UNPROCESSABLE_CONTENT, "Claim is closed", ex.getMessage(), CLAIM_CLOSED);
+    }
+
+    @ExceptionHandler(EvidenceRequiredException.class)
+    ProblemDetail handleEvidenceRequired(EvidenceRequiredException ex) {
+        return problem(HttpStatus.UNPROCESSABLE_CONTENT, "New evidence required", ex.getMessage(), EVIDENCE_REQUIRED);
+    }
+
+    @ExceptionHandler(MessageNotRetryableException.class)
+    ProblemDetail handleMessageNotRetryable(MessageNotRetryableException ex) {
+        return problem(HttpStatus.UNPROCESSABLE_CONTENT, "Message cannot be retried", ex.getMessage(),
+                ILLEGAL_TRANSITION);
+    }
+
+    @ExceptionHandler(FileTooLargeException.class)
+    ProblemDetail handleFileTooLarge(FileTooLargeException ex) {
+        return problem(HttpStatus.CONTENT_TOO_LARGE, "File too large", ex.getMessage(), FILE_TOO_LARGE);
+    }
+
+    @ExceptionHandler(UnsupportedFileTypeException.class)
+    ProblemDetail handleUnsupportedFileType(UnsupportedFileTypeException ex) {
+        return problem(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "Unsupported file type", ex.getMessage(),
+                UNSUPPORTED_FILE_TYPE);
     }
 
     @Override
@@ -91,6 +120,11 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
                 problem.setProperty("code", VALIDATION_FAILED);
             } else if (statusCode.value() == 404) {
                 problem.setProperty("code", NOT_FOUND);
+            } else if (statusCode.value() == 413) {
+                // Upload refused by the multipart limit before it reached the controller.
+                problem.setTitle("File too large");
+                problem.setDetail("The file is larger than the 10 MB limit.");
+                problem.setProperty("code", FILE_TOO_LARGE);
             }
         }
         return response;

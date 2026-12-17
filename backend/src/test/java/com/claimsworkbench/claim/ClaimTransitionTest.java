@@ -26,6 +26,10 @@ class ClaimTransitionTest {
     static final BigDecimal ESTIMATE = new BigDecimal("8900.00");
     static final BigDecimal PAID = new BigDecimal("2500.00");
     static final BigDecimal COVER_LIMIT = new BigDecimal("50000.00");
+    /** A rejected fixture claim was rejected a day ago. */
+    static final Instant REJECTED_AT = NOW.minus(Duration.ofDays(1));
+    /** A document uploaded after that rejection. */
+    static final Instant EVIDENCE = NOW.minus(Duration.ofMinutes(1));
 
     /** The status rules table in DESIGN.md section 4, written out independently of ClaimStatus. */
     static final Set<String> ALLOWED = Set.of(
@@ -41,7 +45,8 @@ class ClaimTransitionTest {
                 LocalDate.parse("2026-01-01"), LocalDate.parse("2026-12-31"));
         Claimant claimant = new Claimant("Test Claimant", null, null);
         return new Claim("CLM-1", policy, claimant, "Jordan Lee", status, LocalDate.parse("2026-12-01"),
-                NOW.minus(Duration.ofDays(10)), "Test claim", ESTIMATE, PAID, OLD_DUE, NOW.minus(Duration.ofDays(1)));
+                NOW.minus(Duration.ofDays(10)), "Test claim", ESTIMATE, PAID, OLD_DUE, NOW.minus(Duration.ofDays(1)),
+                status == ClaimStatus.REJECTED ? REJECTED_AT : null);
     }
 
     /** A request that meets every extra rule for the move. */
@@ -65,7 +70,7 @@ class ClaimTransitionTest {
         Claim claim = claim(from);
 
         if (allowed) {
-            ClaimEvent event = claim.changeStatus(validChange(from, to), "Jordan Lee", NOW);
+            ClaimEvent event = claim.changeStatus(validChange(from, to), "Jordan Lee", NOW, EVIDENCE);
             assertThat(claim.getStatus()).isEqualTo(to);
             assertThat(claim.getUpdatedAt()).isEqualTo(NOW);
             assertThat(event.getType()).isEqualTo(from.isClosed()
@@ -73,7 +78,7 @@ class ClaimTransitionTest {
             assertThat(event.getActor()).isEqualTo("Jordan Lee");
             assertThat(event.getOccurredAt()).isEqualTo(NOW);
         } else {
-            assertThatThrownBy(() -> claim.changeStatus(validChange(from, to), "Jordan Lee", NOW))
+            assertThatThrownBy(() -> claim.changeStatus(validChange(from, to), "Jordan Lee", NOW, EVIDENCE))
                     .isInstanceOf(IllegalTransitionException.class);
             assertThat(claim.getStatus()).isEqualTo(from);
         }
@@ -93,7 +98,7 @@ class ClaimTransitionTest {
     @Test
     void missingTargetStatusIsInvalid() {
         assertThatThrownBy(() -> claim(ClaimStatus.NEW).changeStatus(
-                new StatusChange(null, null, null, null, null), "Jordan Lee", NOW))
+                new StatusChange(null, null, null, null, null), "Jordan Lee", NOW, EVIDENCE))
                 .isInstanceOf(ValidationFailedException.class);
     }
 
@@ -118,7 +123,7 @@ class ClaimTransitionTest {
                 Claim claim = claim(from);
                 StatusChange change = new StatusChange(to, missing, valid.paidAmount(), valid.authorisedBy(),
                         valid.estimatedTotalCost());
-                assertThatThrownBy(() -> claim.changeStatus(change, "Jordan Lee", NOW))
+                assertThatThrownBy(() -> claim.changeStatus(change, "Jordan Lee", NOW, EVIDENCE))
                         .isInstanceOf(ValidationFailedException.class)
                         .hasMessageContaining("reason is required");
                 assertThat(claim.getStatus()).isEqualTo(from);
@@ -129,7 +134,7 @@ class ClaimTransitionTest {
         void reasonIsRecordedInTheEvent() {
             ClaimEvent event = claim(ClaimStatus.IN_REVIEW).changeStatus(
                     new StatusChange(ClaimStatus.REJECTED, "  Damage predates the policy  ", null, null, null),
-                    "Jordan Lee", NOW);
+                    "Jordan Lee", NOW, EVIDENCE);
             assertThat(event.getDetail()).isEqualTo("From IN_REVIEW to REJECTED; reason: Damage predates the policy");
         }
     }
@@ -139,7 +144,7 @@ class ClaimTransitionTest {
 
         ClaimEvent settle(Claim claim, String paid) {
             return claim.changeStatus(new StatusChange(ClaimStatus.SETTLED, null,
-                    paid == null ? null : new BigDecimal(paid), null, null), "Jordan Lee", NOW);
+                    paid == null ? null : new BigDecimal(paid), null, null), "Jordan Lee", NOW, EVIDENCE);
         }
 
         @Test
@@ -192,7 +197,7 @@ class ClaimTransitionTest {
         void paidAmountRejectedOnOtherMoves() {
             Claim claim = claim(ClaimStatus.IN_REVIEW);
             assertThatThrownBy(() -> claim.changeStatus(new StatusChange(ClaimStatus.APPROVED, null,
-                    new BigDecimal("100.00"), null, null), "Jordan Lee", NOW))
+                    new BigDecimal("100.00"), null, null), "Jordan Lee", NOW, EVIDENCE))
                     .isInstanceOf(ValidationFailedException.class)
                     .hasMessageContaining("only accepted when settling");
         }
@@ -205,7 +210,7 @@ class ClaimTransitionTest {
         void reopenRejectedKeepsPaidResetsDueAndRecordsEvent() {
             Claim claim = claim(ClaimStatus.REJECTED);
             ClaimEvent event = claim.changeStatus(new StatusChange(ClaimStatus.IN_REVIEW, "Appeal upheld",
-                    null, null, null), "Jordan Lee", NOW);
+                    null, null, null), "Jordan Lee", NOW, EVIDENCE);
 
             assertThat(claim.getStatus()).isEqualTo(ClaimStatus.IN_REVIEW);
             assertThat(claim.getPaidAmount()).isEqualByComparingTo(PAID);
@@ -219,7 +224,7 @@ class ClaimTransitionTest {
         @Test
         void reopenRejectedRecordsApproverWhenGiven() {
             ClaimEvent event = claim(ClaimStatus.REJECTED).changeStatus(new StatusChange(ClaimStatus.IN_REVIEW,
-                    "Appeal upheld", null, "Claims Manager", null), "Jordan Lee", NOW);
+                    "Appeal upheld", null, "Claims Manager", null), "Jordan Lee", NOW, EVIDENCE);
             assertThat(event.getDetail()).contains("authorised by: Claims Manager");
         }
 
@@ -227,7 +232,7 @@ class ClaimTransitionTest {
         void reopenSettledSetsNewEstimateAndKeepsPaid() {
             Claim claim = claim(ClaimStatus.SETTLED);
             ClaimEvent event = claim.changeStatus(new StatusChange(ClaimStatus.IN_REVIEW,
-                    "Hidden chassis damage", null, "Claims Manager", new BigDecimal("12000.00")), "Jordan Lee", NOW);
+                    "Hidden chassis damage", null, "Claims Manager", new BigDecimal("12000.00")), "Jordan Lee", NOW, EVIDENCE);
 
             assertThat(claim.getStatus()).isEqualTo(ClaimStatus.IN_REVIEW);
             assertThat(claim.getPaidAmount()).isEqualByComparingTo(PAID);
@@ -243,7 +248,7 @@ class ClaimTransitionTest {
         void reopenSettledAllowsEstimateEqualToPaid() {
             Claim claim = claim(ClaimStatus.SETTLED);
             claim.changeStatus(new StatusChange(ClaimStatus.IN_REVIEW, "Recheck", null, "Claims Manager",
-                    new BigDecimal("2500.00")), "Jordan Lee", NOW);
+                    new BigDecimal("2500.00")), "Jordan Lee", NOW, EVIDENCE);
             assertThat(claim.outstandingExposure()).isEqualByComparingTo("0");
         }
 
@@ -251,7 +256,7 @@ class ClaimTransitionTest {
         void reopenSettledNeedsApprover() {
             Claim claim = claim(ClaimStatus.SETTLED);
             assertThatThrownBy(() -> claim.changeStatus(new StatusChange(ClaimStatus.IN_REVIEW, "Recheck",
-                    null, " ", new BigDecimal("12000.00")), "Jordan Lee", NOW))
+                    null, " ", new BigDecimal("12000.00")), "Jordan Lee", NOW, EVIDENCE))
                     .isInstanceOf(ValidationFailedException.class)
                     .hasMessageContaining("authorisedBy is required");
             assertThat(claim.getStatus()).isEqualTo(ClaimStatus.SETTLED);
@@ -262,7 +267,7 @@ class ClaimTransitionTest {
         void reopenSettledNeedsNewEstimate() {
             Claim claim = claim(ClaimStatus.SETTLED);
             assertThatThrownBy(() -> claim.changeStatus(new StatusChange(ClaimStatus.IN_REVIEW, "Recheck",
-                    null, "Claims Manager", null), "Jordan Lee", NOW))
+                    null, "Claims Manager", null), "Jordan Lee", NOW, EVIDENCE))
                     .isInstanceOf(ValidationFailedException.class)
                     .hasMessageContaining("estimatedTotalCost is required");
         }
@@ -271,7 +276,7 @@ class ClaimTransitionTest {
         void reopenSettledEstimateCannotBeBelowPaid() {
             Claim claim = claim(ClaimStatus.SETTLED);
             assertThatThrownBy(() -> claim.changeStatus(new StatusChange(ClaimStatus.IN_REVIEW, "Recheck",
-                    null, "Claims Manager", new BigDecimal("2499.99")), "Jordan Lee", NOW))
+                    null, "Claims Manager", new BigDecimal("2499.99")), "Jordan Lee", NOW, EVIDENCE))
                     .isInstanceOf(ValidationFailedException.class)
                     .hasMessageContaining("cannot be lower than the amount already paid");
             assertThat(claim.getEstimatedTotalCost()).isEqualByComparingTo(ESTIMATE);
@@ -281,7 +286,7 @@ class ClaimTransitionTest {
         void newEstimateOnlyAcceptedWhenReopeningSettled() {
             Claim claim = claim(ClaimStatus.REJECTED);
             assertThatThrownBy(() -> claim.changeStatus(new StatusChange(ClaimStatus.IN_REVIEW, "Appeal",
-                    null, null, new BigDecimal("12000.00")), "Jordan Lee", NOW))
+                    null, null, new BigDecimal("12000.00")), "Jordan Lee", NOW, EVIDENCE))
                     .isInstanceOf(ValidationFailedException.class)
                     .hasMessageContaining("only accepted when reopening a settled claim");
         }
@@ -290,7 +295,7 @@ class ClaimTransitionTest {
         void approverOnlyAcceptedWhenReopening() {
             Claim claim = claim(ClaimStatus.APPROVED);
             assertThatThrownBy(() -> claim.changeStatus(new StatusChange(ClaimStatus.IN_REVIEW, "Recheck",
-                    null, "Claims Manager", null), "Jordan Lee", NOW))
+                    null, "Claims Manager", null), "Jordan Lee", NOW, EVIDENCE))
                     .isInstanceOf(ValidationFailedException.class)
                     .hasMessageContaining("authorisedBy is only accepted when reopening");
         }
@@ -299,9 +304,88 @@ class ClaimTransitionTest {
         void approvedBackToReviewIsNotAReopening() {
             Claim claim = claim(ClaimStatus.APPROVED);
             ClaimEvent event = claim.changeStatus(new StatusChange(ClaimStatus.IN_REVIEW, "Recheck",
-                    null, null, null), "Jordan Lee", NOW);
+                    null, null, null), "Jordan Lee", NOW, EVIDENCE);
             assertThat(event.getType()).isEqualTo(ClaimEventType.STATUS_CHANGED);
             assertThat(claim.getDueAt()).isEqualTo(OLD_DUE);
+        }
+    }
+
+    @Nested
+    class Evidence {
+
+        StatusChange appeal() {
+            return new StatusChange(ClaimStatus.IN_REVIEW, "Appeal with dated photos", null, null, null);
+        }
+
+        @Test
+        void reopenRejectedWithNoDocumentNeedsEvidence() {
+            Claim claim = claim(ClaimStatus.REJECTED);
+            assertThatThrownBy(() -> claim.changeStatus(appeal(), "Jordan Lee", NOW, null))
+                    .isInstanceOf(EvidenceRequiredException.class);
+            assertThat(claim.getStatus()).isEqualTo(ClaimStatus.REJECTED);
+            assertThat(claim.getDueAt()).isEqualTo(OLD_DUE);
+        }
+
+        @Test
+        void documentFromBeforeTheRejectionDoesNotCount() {
+            Claim claim = claim(ClaimStatus.REJECTED);
+            assertThatThrownBy(() -> claim.changeStatus(appeal(), "Jordan Lee", NOW, REJECTED_AT.minusSeconds(1)))
+                    .isInstanceOf(EvidenceRequiredException.class);
+        }
+
+        @Test
+        void documentAtTheRejectionTimeDoesNotCount() {
+            Claim claim = claim(ClaimStatus.REJECTED);
+            assertThatThrownBy(() -> claim.changeStatus(appeal(), "Jordan Lee", NOW, REJECTED_AT))
+                    .isInstanceOf(EvidenceRequiredException.class);
+        }
+
+        @Test
+        void documentAfterTheRejectionAllowsReopening() {
+            Claim claim = claim(ClaimStatus.REJECTED);
+            claim.changeStatus(appeal(), "Jordan Lee", NOW, REJECTED_AT.plusNanos(1_000));
+            assertThat(claim.getStatus()).isEqualTo(ClaimStatus.IN_REVIEW);
+        }
+
+        @Test
+        void rejectingRecordsTheRejectionTime() {
+            Claim claim = claim(ClaimStatus.IN_REVIEW);
+            assertThat(claim.getRejectedAt()).isNull();
+            claim.changeStatus(new StatusChange(ClaimStatus.REJECTED, "Not covered", null, null, null),
+                    "Jordan Lee", NOW, null);
+            assertThat(claim.getRejectedAt()).isEqualTo(NOW);
+        }
+
+        @Test
+        void evidenceMustPostDateTheLatestRejection() {
+            // Rejected, reopened with evidence, then rejected again: the old document no longer counts.
+            Claim claim = claim(ClaimStatus.REJECTED);
+            Instant firstDocument = NOW.minus(Duration.ofHours(1));
+            claim.changeStatus(appeal(), "Jordan Lee", NOW.minus(Duration.ofMinutes(50)), firstDocument);
+            claim.changeStatus(new StatusChange(ClaimStatus.REJECTED, "Still not covered", null, null, null),
+                    "Jordan Lee", NOW.minus(Duration.ofMinutes(30)), firstDocument);
+
+            assertThatThrownBy(() -> claim.changeStatus(appeal(), "Jordan Lee", NOW, firstDocument))
+                    .isInstanceOf(EvidenceRequiredException.class);
+
+            claim.changeStatus(appeal(), "Jordan Lee", NOW, NOW.minus(Duration.ofMinutes(10)));
+            assertThat(claim.getStatus()).isEqualTo(ClaimStatus.IN_REVIEW);
+        }
+
+        @Test
+        void missingReasonIsReportedBeforeMissingEvidence() {
+            Claim claim = claim(ClaimStatus.REJECTED);
+            assertThatThrownBy(() -> claim.changeStatus(new StatusChange(ClaimStatus.IN_REVIEW, null, null, null, null),
+                    "Jordan Lee", NOW, null))
+                    .isInstanceOf(ValidationFailedException.class);
+        }
+
+        @Test
+        void reopeningSettledNeedsNoDocument() {
+            Claim claim = claim(ClaimStatus.SETTLED);
+            claim.changeStatus(new StatusChange(ClaimStatus.IN_REVIEW, "Hidden damage", null, "Claims Manager",
+                    new BigDecimal("12000.00")), "Jordan Lee", NOW, null);
+            assertThat(claim.getStatus()).isEqualTo(ClaimStatus.IN_REVIEW);
         }
     }
 

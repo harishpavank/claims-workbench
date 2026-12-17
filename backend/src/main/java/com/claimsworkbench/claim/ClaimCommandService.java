@@ -9,6 +9,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.claimsworkbench.common.NotFoundException;
 import com.claimsworkbench.common.StaleVersionException;
+import com.claimsworkbench.document.DocumentRepository;
 
 /**
  * Claim changes. Each change and its ClaimEvent are saved in one transaction. The client's version is
@@ -20,18 +21,22 @@ public class ClaimCommandService {
 
     private final ClaimRepository claims;
     private final ClaimEventRepository events;
+    private final DocumentRepository documents;
     private final Clock clock;
 
-    public ClaimCommandService(ClaimRepository claims, ClaimEventRepository events, Clock clock) {
+    public ClaimCommandService(ClaimRepository claims, ClaimEventRepository events, DocumentRepository documents,
+                               Clock clock) {
         this.claims = claims;
         this.events = events;
+        this.documents = documents;
         this.clock = clock;
     }
 
     public ClaimDetail changeStatus(Long id, StatusChangeRequest request) {
         Claim claim = load(id, request.version());
         Instant now = clock.instant();
-        ClaimEvent event = claim.changeStatus(request.toChange(), claim.getAdjusterName(), now);
+        ClaimEvent event = claim.changeStatus(request.toChange(), claim.getAdjusterName(), now,
+                documents.findLatestUploadedAt(id));
         return save(claim, event, now);
     }
 

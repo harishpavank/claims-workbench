@@ -41,6 +41,17 @@ public class Document {
     protected Document() {
     }
 
+    public Document(Long claimId, String fileName, String contentType, long sizeBytes, String storageKey,
+                    String uploadedBy, Instant uploadedAt) {
+        this.claimId = claimId;
+        this.fileName = fileName;
+        this.contentType = contentType;
+        this.sizeBytes = sizeBytes;
+        this.storageKey = storageKey;
+        this.uploadedBy = uploadedBy;
+        this.uploadedAt = uploadedAt;
+    }
+
     public Long getId() { return id; }
     public Long getClaimId() { return claimId; }
     public String getFileName() { return fileName; }

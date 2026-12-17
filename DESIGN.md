@@ -43,12 +43,27 @@ Everything in scope serves one of those questions.
 |---|---|
 | Policy | id, policyNumber, lineOfBusiness (MOTOR, PROPERTY), market, currency, coverLimit, startDate, endDate |
 | Claimant | id, fullName, email, phone |
-| Claim | id, claimNumber, policyId, claimantId, adjusterName, status, incidentDate, reportedAt, description, estimatedTotalCost, paidAmount, dueAt, updatedAt, version |
+| Claim | id, claimNumber, policyId, claimantId, adjusterName, status, incidentDate, reportedAt, description, estimatedTotalCost, paidAmount, dueAt, updatedAt, rejectedAt, version |
 | ClaimEvent | id, claimId, type, actor, detail, occurredAt |
 | Document | id, claimId, fileName, contentType, sizeBytes, storageKey, uploadedBy, uploadedAt |
 | RepairerMessage | id, claimId, clientRequestId (unique), repairerName, body, status (PENDING, SENT, FAILED), attempts, nextAttemptAt, createdAt, sentAt |
 
 ClaimEvent is append-only. Money is stored as `BigDecimal`, never `double`.
+
+ClaimEvent types:
+
+| Type | Recorded when | Detail |
+|---|---|---|
+| CLAIM_RECEIVED | The claim arrives from intake | |
+| STATUS_CHANGED | Any status change that is not a reopening | From and to status, reason, paid to date when settling |
+| CLAIM_REOPENED | A REJECTED or SETTLED claim returns to IN_REVIEW | Previous status, reason, approver, new estimate |
+| ESTIMATE_UPDATED | The estimate changes | Old and new amounts |
+| DOCUMENT_ADDED | A document is uploaded | File name |
+| MESSAGE_QUEUED | A repairer message is queued | Repairer name. A repeated `clientRequestId` adds no second event. |
+
+Each event is saved in the same transaction as the change it records.
+
+`rejectedAt` is the time of the claim's latest rejection. It is set on every move to REJECTED and kept after reopening. The evidence rule compares document upload times with it, rather than reading event text.
 
 ### Outstanding exposure
 
@@ -66,7 +81,7 @@ Totals are shown per currency and never added across currencies.
 | IN_REVIEW | AWAITING_INFO, APPROVED, REJECTED | Reason required for AWAITING_INFO and REJECTED |
 | AWAITING_INFO | IN_REVIEW, REJECTED | Reason required for REJECTED |
 | APPROVED | SETTLED, IN_REVIEW | paidAmount required for SETTLED: the total paid to date, no lower than before and no higher than the cover limit. Reason required to go back to IN_REVIEW. |
-| REJECTED | IN_REVIEW | Reopened on appeal. Reason required, plus at least one document uploaded since the rejection. |
+| REJECTED | IN_REVIEW | Reopened on appeal. Reason required, plus at least one document uploaded after `rejectedAt`. |
 | SETTLED | IN_REVIEW | Exceptional reopening. Reason, authorisedBy and a new estimatedTotalCost are required. |
 
 Reopening is a transition, not a separate status. The claim goes back to IN_REVIEW, and the timeline records a CLAIM_REOPENED event with the previous status, reason, approver and time.
@@ -135,7 +150,7 @@ Errors use Spring's `ProblemDetail` with an added `code`:
 
 | HTTP | code | When |
 |---|---|---|
-| 400 | VALIDATION_FAILED | Missing or invalid field, including a field the status rules require, or an estimate below `paidAmount` |
+| 400 | VALIDATION_FAILED | Missing or invalid field, including a field the status rules require, an estimate below `paidAmount`, or a `clientRequestId` already used on another claim |
 | 404 | NOT_FOUND | Unknown claim, document or message |
 | 409 | STALE_VERSION | Someone else saved first |
 | 413 | FILE_TOO_LARGE | File over 10 MB |
@@ -154,12 +169,12 @@ Errors use Spring's `ProblemDetail` with an added `code`:
 
 | Failure | Handling |
 |---|---|
-| Partial write, claim | The claim change and its ClaimEvent are saved in one transaction |
-| Partial write, document | The file is written first and the row second. If the row fails, the file is deleted. The worst case is an unused file, never a row pointing at nothing. |
+| Partial write, claim | The claim change and its ClaimEvent are saved in one transaction. So are a document or message row and its ClaimEvent. |
+| Partial write, document | The file is written first, then the row and its event. If that transaction fails, the file is deleted. The worst case is an unused file, never a row pointing at nothing. |
 | Stale data | Version check returns 409. The screen offers a refresh and keeps the text the adjuster typed. |
 | Slow response | Loading state, 10-second timeout, then a retry button. Reads retry automatically, changes never do. |
-| Message sending fails | Three attempts with a growing delay, then FAILED with a retry button |
-| Double click on send | `clientRequestId` is unique, so the second request returns the first message |
+| Message sending fails | Three attempts, waiting 10 seconds and then 20 seconds between them, then FAILED with a retry button. A retry queues the message again with three new attempts. Retrying a message that is already PENDING changes nothing, so a double click is harmless. A SENT message cannot be retried (422 ILLEGAL_TRANSITION). |
+| Double click on send | `clientRequestId` is unique, so a second request on the same claim returns the first message and adds no event. The same `clientRequestId` on another claim returns 400. |
 
 Known limit: if the app stops after sending a message but before marking it SENT, the message may be sent twice.
 
