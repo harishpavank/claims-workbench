@@ -1,7 +1,7 @@
 import { useId, useState, type FormEvent } from 'react';
 import type { CaseloadQuery, ClaimStatus, LineOfBusiness } from '../api/types';
 import { CLAIM_STATUSES, LINES_OF_BUSINESS } from '../api/types';
-import { LINE_OF_BUSINESS_LABELS, marketLabel, STATUS_LABELS } from './format';
+import { LINE_OF_BUSINESS_LABELS, marketLabel, STATUS_LABELS } from '../format';
 import { hasFilters, type FilterChange } from './useCaseloadFilters';
 
 interface Props {

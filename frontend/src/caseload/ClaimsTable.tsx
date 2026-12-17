@@ -1,7 +1,7 @@
 import { Link, useNavigate } from 'react-router';
 import type { ClaimListItem } from '../api/types';
 import { isClosed } from '../api/types';
-import { formatDateTime, formatMoney, LINE_OF_BUSINESS_LABELS, STATUS_LABELS } from './format';
+import { formatDateTime, formatMoney, LINE_OF_BUSINESS_LABELS, STATUS_LABELS } from '../format';
 
 interface Props {
   claims: ClaimListItem[];

@@ -1,6 +1,6 @@
 import { Link, Route, Routes } from 'react-router';
 import { CaseloadPage } from './caseload/CaseloadPage';
-import { ClaimPlaceholderPage } from './claim/ClaimPlaceholderPage';
+import { ClaimDetailPage } from './claim/ClaimDetailPage';
 
 export function App() {
   return (
@@ -12,7 +12,7 @@ export function App() {
       <main id="main" tabIndex={-1}>
         <Routes>
           <Route path="/" element={<CaseloadPage />} />
-          <Route path="/claims/:id" element={<ClaimPlaceholderPage />} />
+          <Route path="/claims/:id" element={<ClaimDetailPage />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </main>

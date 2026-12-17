@@ -77,6 +77,12 @@ I am keeping this journal as I work. It records the decisions I make, the AI sug
 - **What I changed:** The market filter was a text box for codes. I had it made a dropdown, because an adjuster should not need to remember codes and a typo would show an empty table.
 - **What AI got wrong:** Asked to right-align the exposure amounts, it changed the summary box and not the table. The prompt was unclear, so I named the exact place and checked the screen again.
 - **Lesson:** Passing tests do not show that a screen looks right.
+## Entry 10: Claim detail screen (2026-12-17)
+
+- **What I asked:** Claude Code to build the detail screen with actions, documents, messages and timeline.
+- **How I checked it:** Opened one claim in two tabs. I approved it in one and then tried to reject it in the other. The second was refused and told me the claim had changed. I also tested reopening with and without evidence, and a failing message.
+- **What I changed:** The timeline showed raw codes such as IN_REVIEW and the approval question was vague. Claude pointed these out from my screenshots, and I had both reworded for an adjuster.
+- **Limit:** There is no login, so both tabs act as the same adjuster.
 
 ## Entry template
 

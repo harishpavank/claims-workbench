@@ -1,4 +1,4 @@
-import type { ClaimListItem, ClaimSummary, PageResponse } from '../api/types';
+import type { ClaimDetail, ClaimListItem, ClaimSummary, PageResponse, RepairerMessage } from '../api/types';
 
 export function claim(overrides: Partial<ClaimListItem> = {}): ClaimListItem {
   return {
@@ -34,3 +34,38 @@ export const summary: ClaimSummary = {
   ],
   markets: ['AU', 'DE', 'FR', 'GB', 'IE', 'IN'],
 };
+
+export function claimDetail(overrides: Partial<ClaimDetail> = {}): ClaimDetail {
+  return {
+    id: 5,
+    claimNumber: 'CLM-100005',
+    status: 'IN_REVIEW',
+    version: 0,
+    allowedTransitions: ['AWAITING_INFO', 'APPROVED', 'REJECTED'],
+    adjusterName: 'Jordan Lee',
+    incidentDate: '2026-12-03',
+    reportedAt: '2026-12-04T10:00:00Z',
+    description: 'Storm damage to roof tiles and guttering.',
+    currency: 'GBP',
+    estimatedTotalCost: 42000,
+    paidAmount: 0,
+    outstandingExposure: 42000,
+    dueAt: '2026-12-14T10:00:00Z',
+    overdue: true,
+    updatedAt: '2026-12-08T10:00:00Z',
+    policy: {
+      id: 2, policyNumber: 'GB-PRP-10002', lineOfBusiness: 'PROPERTY', market: 'GB', currency: 'GBP',
+      coverLimit: 500000, startDate: '2026-07-20', endDate: '2027-07-19',
+    },
+    claimant: { id: 5, fullName: 'Grace Whitfield' },
+    ...overrides,
+  };
+}
+
+export function message(overrides: Partial<RepairerMessage> = {}): RepairerMessage {
+  return {
+    id: 1, claimId: 5, clientRequestId: 'req-1', repairerName: 'City Motors', body: 'Please send photos',
+    status: 'SENT', attempts: 1, createdAt: '2026-12-17T05:31:31Z', sentAt: '2026-12-17T05:31:32Z',
+    ...overrides,
+  };
+}

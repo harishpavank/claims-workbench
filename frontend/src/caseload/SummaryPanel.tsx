@@ -1,7 +1,7 @@
 import { useClaimSummary } from '../api/claims';
 import { CLAIM_STATUSES } from '../api/types';
 import { ErrorState } from '../components/QueryStates';
-import { formatMoney, STATUS_LABELS } from './format';
+import { formatMoney, STATUS_LABELS } from '../format';
 
 /** Overdue count, counts by status, and exposure per currency. Currencies are never added together. */
 export function SummaryPanel() {

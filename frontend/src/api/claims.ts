@@ -6,10 +6,15 @@ import { PAGE_SIZE } from './types';
 /** Adjusters keep the caseload open all day, so it refreshes in the background. */
 const BACKGROUND_REFRESH_MS = 60_000;
 
+/** Every claim query starts with 'claims', so invalidating that prefix refreshes all of them after a change. */
 export const claimKeys = {
   all: ['claims'] as const,
   caseload: (query: CaseloadQuery) => ['claims', 'caseload', query] as const,
   summary: () => ['claims', 'summary'] as const,
+  detail: (id: number) => ['claims', 'detail', id] as const,
+  events: (id: number) => ['claims', 'events', id] as const,
+  documents: (id: number) => ['claims', 'documents', id] as const,
+  messages: (id: number) => ['claims', 'messages', id] as const,
 };
 
 export function caseloadPath(query: CaseloadQuery): string {

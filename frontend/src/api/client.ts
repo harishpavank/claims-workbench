@@ -20,10 +20,10 @@ export class ApiError extends Error {
 }
 
 /**
- * GETs JSON from the API. Gives up after 10 seconds. Also stops when the caller's signal aborts,
- * for example when TanStack Query cancels a query that is no longer needed.
+ * Sends one request to the API. Gives up after 10 seconds. Also stops when the caller's signal aborts,
+ * for example when TanStack Query cancels a query that is no longer needed. Never retries by itself.
  */
-export async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
+async function request(path: string, init: RequestInit, signal?: AbortSignal): Promise<Response> {
   const controller = new AbortController();
   let timedOut = false;
   const timer = setTimeout(() => {
@@ -35,10 +35,7 @@ export async function getJson<T>(path: string, signal?: AbortSignal): Promise<T>
 
   let response: Response;
   try {
-    response = await fetch(API_BASE + path, {
-      headers: { Accept: 'application/json' },
-      signal: controller.signal,
-    });
+    response = await fetch(API_BASE + path, { ...init, signal: controller.signal });
   } catch (error) {
     if (timedOut) {
       throw new ApiError('timeout', 'The server did not respond within 10 seconds.');
@@ -57,7 +54,41 @@ export async function getJson<T>(path: string, signal?: AbortSignal): Promise<T>
     throw new ApiError('http', problem?.detail ?? problem?.title ?? `The server returned an error (${response.status}).`,
       response.status, problem);
   }
+  return response;
+}
+
+export async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
+  const response = await request(path, { headers: { Accept: 'application/json' } }, signal);
   return (await response.json()) as T;
+}
+
+/** A change. Changes are never retried automatically (DESIGN.md section 6). */
+export async function sendJson<T>(method: 'POST' | 'PATCH', path: string, body?: unknown): Promise<T> {
+  const response = await request(path, {
+    method,
+    headers: { Accept: 'application/json', ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  return (await response.json()) as T;
+}
+
+/** A multipart upload. The browser sets the Content-Type with its boundary. */
+export async function sendForm<T>(path: string, form: FormData): Promise<T> {
+  const response = await request(path, { method: 'POST', headers: { Accept: 'application/json' }, body: form });
+  return (await response.json()) as T;
+}
+
+/** True for the 409 the backend sends when someone else saved the claim first. */
+export function isStaleVersion(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 409;
+}
+
+export function problemCode(error: unknown): string | undefined {
+  return error instanceof ApiError ? error.problem?.code : undefined;
+}
+
+export function errorMessage(error: unknown): string {
+  return error instanceof ApiError ? error.message : 'Something went wrong. Please try again.';
 }
 
 async function readProblem(response: Response): Promise<Problem | undefined> {
