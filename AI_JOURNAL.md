@@ -57,7 +57,12 @@ I am keeping this journal as I work. It records the decisions I make, the AI sug
 - **How I checked it:** Ran the app and called the endpoints with curl. Confirmed 20 claims, 5 overdue shown first, four separate currencies and a 404 for an unknown claim.
 - **What was weak:** The first claims I looked at had no payments, so they did not prove the exposure calculation. Claude pointed this out. I checked claims with payments: CLM-100013 has estimate 8,900, paid 2,500 and exposure 6,400. CLM-100020 is settled with 800 of its estimate unpaid, and its exposure is correctly 0.
 - **Known limit:** Seed dates are set on the first run, so overdue counts drift over time.
+## Entry 7: Status rules and conflicts (2026-12-17)
 
+- **What I asked:** Claude Code to build status changes, estimate changes and the timeline from DESIGN.md.
+- **Gap found:** DESIGN.md did not say whether a closed claim's estimate could change. Claude Code flagged it. I decided to block it, because it would bypass the reopening rule.
+- **Weak point found:** While reading the code, I worked through the sorting and overdue logic with Claude, which pointed out that the overdue rule exists in both Claim and a summary query. I had a test added that compares them.
+- **How I checked it:** 96 tests pass. With curl I confirmed the 409 for an old version, the 422 for an illegal move, and reopening a settled claim with its paid amount kept.
 ## Entry template
 
 ### Entry N: [topic] ([date and time])

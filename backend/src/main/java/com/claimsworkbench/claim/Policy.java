@@ -45,6 +45,17 @@ public class Policy {
     protected Policy() {
     }
 
+    Policy(String policyNumber, LineOfBusiness lineOfBusiness, String market, String currency,
+           BigDecimal coverLimit, LocalDate startDate, LocalDate endDate) {
+        this.policyNumber = policyNumber;
+        this.lineOfBusiness = lineOfBusiness;
+        this.market = market;
+        this.currency = currency;
+        this.coverLimit = coverLimit;
+        this.startDate = startDate;
+        this.endDate = endDate;
+    }
+
     public Long getId() { return id; }
     public String getPolicyNumber() { return policyNumber; }
     public LineOfBusiness getLineOfBusiness() { return lineOfBusiness; }

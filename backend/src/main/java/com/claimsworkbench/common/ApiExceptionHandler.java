@@ -2,16 +2,21 @@ package com.claimsworkbench.common;
 
 import java.util.stream.Collectors;
 
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
+
+import com.claimsworkbench.claim.ClaimClosedException;
+import com.claimsworkbench.claim.IllegalTransitionException;
 
 /**
  * Returns every error as a ProblemDetail with an added {@code code}, as set out in DESIGN.md section 5.
@@ -21,13 +26,47 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
     public static final String VALIDATION_FAILED = "VALIDATION_FAILED";
     public static final String NOT_FOUND = "NOT_FOUND";
+    public static final String STALE_VERSION = "STALE_VERSION";
+    public static final String ILLEGAL_TRANSITION = "ILLEGAL_TRANSITION";
+    public static final String CLAIM_CLOSED = "CLAIM_CLOSED";
 
     @ExceptionHandler(NotFoundException.class)
     ProblemDetail handleNotFound(NotFoundException ex) {
-        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());
-        problem.setTitle("Not found");
-        problem.setProperty("code", NOT_FOUND);
-        return problem;
+        return problem(HttpStatus.NOT_FOUND, "Not found", ex.getMessage(), NOT_FOUND);
+    }
+
+    @ExceptionHandler(ValidationFailedException.class)
+    ProblemDetail handleValidationFailed(ValidationFailedException ex) {
+        return problem(HttpStatus.BAD_REQUEST, "Invalid request", ex.getMessage(), VALIDATION_FAILED);
+    }
+
+    /** Both the explicit version check and a {@code @Version} conflict on save give the same answer. */
+    @ExceptionHandler({StaleVersionException.class, OptimisticLockingFailureException.class})
+    ProblemDetail handleStaleVersion(RuntimeException ex) {
+        return problem(HttpStatus.CONFLICT, "Claim was changed by someone else",
+                "Refresh to see the latest version, then try again.", STALE_VERSION);
+    }
+
+    @ExceptionHandler(IllegalTransitionException.class)
+    ProblemDetail handleIllegalTransition(IllegalTransitionException ex) {
+        return problem(HttpStatus.UNPROCESSABLE_CONTENT, "Status change not allowed", ex.getMessage(),
+                ILLEGAL_TRANSITION);
+    }
+
+    @ExceptionHandler(ClaimClosedException.class)
+    ProblemDetail handleClaimClosed(ClaimClosedException ex) {
+        return problem(HttpStatus.UNPROCESSABLE_CONTENT, "Claim is closed", ex.getMessage(), CLAIM_CLOSED);
+    }
+
+    @Override
+    protected ResponseEntity<Object> handleMethodArgumentNotValid(
+            MethodArgumentNotValidException ex, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        String detail = ex.getBindingResult().getFieldErrors().stream()
+                .map(error -> error.getField() + ": " + error.getDefaultMessage())
+                .sorted()
+                .collect(Collectors.joining("; "));
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, detail);
+        return handleExceptionInternal(ex, problem, headers, HttpStatus.BAD_REQUEST, request);
     }
 
     @Override
@@ -55,5 +94,12 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
             }
         }
         return response;
+    }
+
+    private static ProblemDetail problem(HttpStatus status, String title, String detail, String code) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail);
+        problem.setTitle(title);
+        problem.setProperty("code", code);
+        return problem;
     }
 }

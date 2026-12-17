@@ -25,6 +25,12 @@ public class Claimant {
     protected Claimant() {
     }
 
+    Claimant(String fullName, String email, String phone) {
+        this.fullName = fullName;
+        this.email = email;
+        this.phone = phone;
+    }
+
     public Long getId() { return id; }
     public String getFullName() { return fullName; }
     public String getEmail() { return email; }

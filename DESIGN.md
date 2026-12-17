@@ -77,6 +77,12 @@ When a claim is reopened:
 - A settled claim needs a new estimate, no lower than `paidAmount`. Otherwise the old estimate could bring back exposure that no longer exists.
 - `dueAt` is set to five days ahead, so the claim does not appear overdue at once. Five days is an assumption to confirm with the business.
 
+### Estimate changes
+
+- A REJECTED or SETTLED claim's estimate cannot be changed. The claim must be reopened first, so that every change to a closed claim goes through the reopening rules and their approver.
+- The estimate cannot be lower than `paidAmount`, for the same reason as on reopening: that money has already been paid.
+- Each change records an ESTIMATE_UPDATED event with the old and new amounts.
+
 The backend owns these rules. It returns `allowedTransitions` with each claim, so the frontend only shows valid buttons and never holds its own copy.
 
 ## 5. API contract
@@ -129,13 +135,14 @@ Errors use Spring's `ProblemDetail` with an added `code`:
 
 | HTTP | code | When |
 |---|---|---|
-| 400 | VALIDATION_FAILED | Missing or invalid field |
+| 400 | VALIDATION_FAILED | Missing or invalid field, including a field the status rules require, or an estimate below `paidAmount` |
 | 404 | NOT_FOUND | Unknown claim, document or message |
 | 409 | STALE_VERSION | Someone else saved first |
 | 413 | FILE_TOO_LARGE | File over 10 MB |
 | 415 | UNSUPPORTED_FILE_TYPE | Not a PDF, JPG or PNG |
 | 422 | ILLEGAL_TRANSITION | The status rules do not allow this move |
 | 422 | EVIDENCE_REQUIRED | A rejected claim is being reopened with no new document |
+| 422 | CLAIM_CLOSED | The estimate of a REJECTED or SETTLED claim is being changed. Reopen it first. |
 
 ## 6. Sync, async and failure
 
