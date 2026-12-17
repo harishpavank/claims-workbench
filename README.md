@@ -25,7 +25,7 @@ The first start creates an H2 database in `backend/data/` and loads demo data. U
 
 ```sh
 cd frontend
-npm install
+npm ci
 npm run dev
 ```
 
@@ -34,11 +34,11 @@ Open http://localhost:5173. The dev server forwards `/api` to the backend. The A
 **Tests**
 
 ```sh
-cd backend && ./mvnw test                                      # API, domain and database tests, H2 in memory
-cd frontend && npm test && npm run lint && npm run build       # component tests, lint, type check and build
+(cd backend && ./mvnw test)                                    # API, domain and database tests, H2 in memory
+(cd frontend && npm test && npm run lint && npm run build)     # component tests, lint, type check and build
 ```
 
-**Reset the demo data:** stop the backend, delete `backend/data/` and `backend/uploads/`, and start it again. Due dates are set relative to the time of the first start, so after a few days more claims become overdue. A reset brings them back.
+**Reset the demo data:** stop the backend, delete `backend/data/` and `backend/uploads/`, and start it again. Due dates are set relative to the time of the first start, so after a few days more claims become overdue. A reset restores the original dates.
 
 ## Five-minute tour
 
@@ -58,8 +58,9 @@ These steps assume fresh demo data.
 - **`estimatedTotalCost`, not "reserve".** Exposure is the estimate minus the amount paid, never below zero, and is shown per currency ([Outstanding exposure](DESIGN.md#outstanding-exposure)).
 - **Messages are saved at once and sent in the background**: three attempts, then Failed. A repeated `clientRequestId` returns the first message ([section 6](DESIGN.md#6-sync-async-and-failure)).
 - **Uploads**: the file type is checked from the content, files are stored under generated names, and the file is written before the row ([section 6](DESIGN.md#6-sync-async-and-failure)).
-- **H2 in file mode** so it runs with no database to install ([ADR-2](DESIGN.md#adr-2-h2-in-file-mode-locally-postgresql-for-production)).
-- **React and TanStack Query, with filters in the URL** ([ADR-3](DESIGN.md#adr-3-react-typescript-vite-and-tanstack-query)). **Spring Boot 4.1 on Java 17** ([ADR-6](DESIGN.md#adr-6-spring-boot-41-compiled-for-java-17)).
+- **H2 in file mode**, so reviewers can run it with no database to install. PostgreSQL is the production choice ([ADR-2](DESIGN.md#adr-2-h2-in-file-mode-locally-postgresql-for-production)).
+- **React with TanStack Query**, because adjusters need fresh data and clear loading and error states, and I could deliver it within the time limit. The alternative was Angular ([ADR-3](DESIGN.md#adr-3-react-typescript-vite-and-tanstack-query)).
+- **Spring Boot 4.1, compiled for Java 17**, so it runs on Java 17 to 27 ([ADR-6](DESIGN.md#adr-6-spring-boot-41-compiled-for-java-17)).
 
 ## Known gaps
 
