@@ -2,6 +2,10 @@ package com.claimsworkbench.common;
 
 import java.util.stream.Collectors;
 
+import jakarta.servlet.http.HttpServletRequest;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -28,6 +32,8 @@ import com.claimsworkbench.message.MessageNotRetryableException;
 @RestControllerAdvice
 public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
+    private static final Logger log = LoggerFactory.getLogger(ApiExceptionHandler.class);
+
     public static final String VALIDATION_FAILED = "VALIDATION_FAILED";
     public static final String NOT_FOUND = "NOT_FOUND";
     public static final String STALE_VERSION = "STALE_VERSION";
@@ -36,6 +42,9 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     public static final String EVIDENCE_REQUIRED = "EVIDENCE_REQUIRED";
     public static final String FILE_TOO_LARGE = "FILE_TOO_LARGE";
     public static final String UNSUPPORTED_FILE_TYPE = "UNSUPPORTED_FILE_TYPE";
+    public static final String METHOD_NOT_ALLOWED = "METHOD_NOT_ALLOWED";
+    public static final String UNSUPPORTED_MEDIA_TYPE = "UNSUPPORTED_MEDIA_TYPE";
+    public static final String INTERNAL_ERROR = "INTERNAL_ERROR";
 
     @ExceptionHandler(NotFoundException.class)
     ProblemDetail handleNotFound(NotFoundException ex) {
@@ -87,6 +96,17 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
                 UNSUPPORTED_FILE_TYPE);
     }
 
+    /**
+     * Anything not handled above. The exception is logged with the request; the response says only that
+     * something went wrong, so no internal detail reaches the client.
+     */
+    @ExceptionHandler(Exception.class)
+    ProblemDetail handleUnexpected(Exception ex, HttpServletRequest request) {
+        log.error("Unexpected error on {} {}", request.getMethod(), request.getRequestURI(), ex);
+        return problem(HttpStatus.INTERNAL_SERVER_ERROR, "Unexpected error",
+                "Something went wrong on the server. Please try again later.", INTERNAL_ERROR);
+    }
+
     @Override
     protected ResponseEntity<Object> handleMethodArgumentNotValid(
             MethodArgumentNotValidException ex, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
@@ -125,6 +145,15 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
                 problem.setTitle("File too large");
                 problem.setDetail("The file is larger than the 10 MB limit.");
                 problem.setProperty("code", FILE_TOO_LARGE);
+            } else if (statusCode.value() == 405) {
+                problem.setProperty("code", METHOD_NOT_ALLOWED);
+            } else if (statusCode.value() == 415) {
+                // The request body's Content-Type; a file with the wrong content is UNSUPPORTED_FILE_TYPE.
+                problem.setProperty("code", UNSUPPORTED_MEDIA_TYPE);
+            } else {
+                // Any other error Spring raises: the name of its HTTP status, so every error has a code.
+                HttpStatus known = HttpStatus.resolve(statusCode.value());
+                problem.setProperty("code", known != null ? known.name() : "HTTP_" + statusCode.value());
             }
         }
         return response;
