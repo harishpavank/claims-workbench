@@ -58,7 +58,7 @@ public class ClaimQueryService {
                         row.getCurrency(), row.getOutstandingExposure().setScale(2, RoundingMode.UNNECESSARY)))
                 .toList();
 
-        return new ClaimSummary(counts, overdue, exposure);
+        return new ClaimSummary(counts, overdue, exposure, claims.findMarkets());
     }
 
     private static boolean isBlank(String value) {

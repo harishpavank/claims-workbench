@@ -68,6 +68,10 @@ public interface ClaimRepository extends JpaRepository<Claim, Long> {
             """)
     List<CurrencyExposure> exposureByCurrency(@Param("closed") Collection<ClaimStatus> closed);
 
+    /** Every market code that has a policy, sorted, for the caseload's market filter. */
+    @Query("select distinct p.market from Policy p order by p.market")
+    List<String> findMarkets();
+
     interface StatusCount {
         ClaimStatus getStatus();
         long getTotal();

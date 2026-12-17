@@ -107,7 +107,7 @@ Base path: `/api/v1`
 | Method and path | Purpose | Success |
 |---|---|---|
 | GET /claims?status=&market=&lineOfBusiness=&q=&page=&size= | Caseload, earliest dueAt first, closed claims last | 200 |
-| GET /claims/summary | Counts by status, overdue count, exposure per currency | 200 |
+| GET /claims/summary | Counts by status, overdue count, exposure per currency, and the sorted list of distinct markets that have a policy (for the market filter) | 200 |
 | GET /claims/{id} | Full detail with version and allowedTransitions | 200 |
 | POST /claims/{id}/status-transitions | Change status | 200 |
 | PATCH /claims/{id}/estimate | Change the estimated total cost | 200 |

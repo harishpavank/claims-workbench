@@ -62,7 +62,8 @@ class ClaimControllerTest {
                 .andExpect(jsonPath("$.overdueCount").value(5))
                 .andExpect(jsonPath("$.exposureByCurrency[*].currency", contains("AUD", "EUR", "GBP", "INR")))
                 // GBP open claims: 3200 + 42000 + (8900 - 2500)
-                .andExpect(jsonPath("$.exposureByCurrency[2].outstandingExposure").value(51600.00));
+                .andExpect(jsonPath("$.exposureByCurrency[2].outstandingExposure").value(51600.00))
+                .andExpect(jsonPath("$.markets", contains("AU", "DE", "FR", "GB", "IE", "IN")));
     }
 
     @Test

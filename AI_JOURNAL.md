@@ -70,6 +70,14 @@ I am keeping this journal as I work. It records the decisions I make, the AI sug
 - **How I checked it:** On the running app, reopening without evidence was refused, a text file named fake.pdf was refused, a repeated message was stored once, and a failing message stopped after 3 attempts.
 - **What was unclear:** Claude Code's summary said "newest first" but listed the oldest event first. I checked the API output directly. The app was right and the summary was wrong.
 
+## Entry 9: Caseload screen (2026-12-17)
+
+- **What I asked:** Claude Code to build the caseload screen with summary, filters and table.
+- **How I checked it:** Opened it in the browser. All automated tests had passed, but the screen still had misaligned amounts, broken row lines and due dates on closed claims.
+- **What I changed:** The market filter was a text box for codes. I had it made a dropdown, because an adjuster should not need to remember codes and a typo would show an empty table.
+- **What AI got wrong:** Asked to right-align the exposure amounts, it changed the summary box and not the table. The prompt was unclear, so I named the exact place and checked the screen again.
+- **Lesson:** Passing tests do not show that a screen looks right.
+
 ## Entry template
 
 ### Entry N: [topic] ([date and time])
