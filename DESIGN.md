@@ -1,4 +1,4 @@
-# Claims Workbench: Design (draft for review)
+# Claims Workbench: Design
 
 Status: ACCEPTED. Change each decision to ACCEPTED or CHANGED once you have reviewed it.
 
@@ -98,7 +98,7 @@ When a claim is reopened:
 - The estimate cannot be lower than `paidAmount`, for the same reason as on reopening: that money has already been paid.
 - Each change records an ESTIMATE_UPDATED event with the old and new amounts.
 
-The backend owns these rules. It returns `allowedTransitions` with each claim, so the frontend only shows valid buttons and never holds its own copy.
+The backend owns and enforces these rules. It returns `allowedTransitions` with each claim, and the frontend shows only those moves. The frontend does hold two small pieces of knowledge: which statuses are closed (REJECTED and SETTLED), to hide the estimate change and the due date, and which fields each action's form shows. The backend still checks every rule.
 
 ## 5. API contract
 
@@ -152,12 +152,17 @@ Errors use Spring's `ProblemDetail` with an added `code`:
 |---|---|---|
 | 400 | VALIDATION_FAILED | Missing or invalid field, including a field the status rules require, an estimate below `paidAmount`, or a `clientRequestId` already used on another claim |
 | 404 | NOT_FOUND | Unknown claim, document or message |
+| 405 | METHOD_NOT_ALLOWED | The path does not accept this HTTP method |
 | 409 | STALE_VERSION | Someone else saved first |
 | 413 | FILE_TOO_LARGE | File over 10 MB |
 | 415 | UNSUPPORTED_FILE_TYPE | Not a PDF, JPG or PNG |
+| 415 | UNSUPPORTED_MEDIA_TYPE | The request body has a `Content-Type` the endpoint does not accept |
 | 422 | ILLEGAL_TRANSITION | The status rules do not allow this move |
 | 422 | EVIDENCE_REQUIRED | A rejected claim is being reopened with no new document |
 | 422 | CLAIM_CLOSED | The estimate of a REJECTED or SETTLED claim is being changed. Reopen it first. |
+| 500 | INTERNAL_ERROR | An unexpected error. The server logs the exception; the response gives only a generic message. |
+
+Every error has a `code`. Any other error Spring raises uses the name of its HTTP status, for example `NOT_ACCEPTABLE` for 406.
 
 ## 6. Sync, async and failure
 
@@ -185,6 +190,7 @@ Known limit: if the app stops after sending a message but before marking it SENT
 - Choice: one Spring Boot app with `claim`, `document`, `message` and `common` packages.
 - Alternative: separate services for claims, documents and messaging.
 - Reason: a status change and its timeline entry need one transaction. Separate services would add network failures without a scaling need.
+- Cost: `claim` and `document` depend on each other. Reopening a rejected claim checks when its latest document was uploaded, and documents look up their claim. This would need untangling before splitting them into separate services.
 - Revisit when: messaging or documents need to scale or be released separately.
 
 ### ADR-2: H2 in file mode locally, PostgreSQL for production
